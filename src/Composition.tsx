@@ -127,20 +127,40 @@ const LightStreak: React.FC<{
 
 // ─── Cinematic Phone Frame ───────────────────────────────────
 
+const PHONE_W = 220;
+const PHONE_H = 440;
+const PHONE_R = 34;
+const NEON_PAD = 3; // border thickness for the neon sweep
+
 const PhoneFrame: React.FC<{
   screenshot: string;
   tilt?: number;
   glowColor?: string;
-}> = ({ screenshot, tilt = 0, glowColor = "rgba(232,113,43,0.3)" }) => {
+  neonColor?: string;
+}> = ({
+  screenshot,
+  tilt = 0,
+  glowColor = "rgba(232,113,43,0.3)",
+  neonColor = "#E8712B",
+}) => {
+  const frame = useCurrentFrame();
+
+  // Neon sweep — full rotation every ~2 seconds (fast + dynamic)
+  const sweepDeg = (frame * 6) % 360;
+
+  // Subtle 3D breathing
+  const breatheX = interpolate(Math.sin(frame * 0.025), [-1, 1], [-1.5, 1.5]);
+  const breatheY = interpolate(Math.cos(frame * 0.02), [-1, 1], [tilt - 1, tilt + 1]);
+
   return (
     <div
       style={{
         position: "relative",
-        perspective: 1200,
+        perspective: 900,
         flexShrink: 0,
       }}
     >
-      {/* Glow behind phone */}
+      {/* Soft ambient glow */}
       <div
         style={{
           position: "absolute",
@@ -150,35 +170,55 @@ const PhoneFrame: React.FC<{
           filter: "blur(40px)",
         }}
       />
+
       <div
         style={{
-          width: 220,
-          height: 440,
-          borderRadius: 34,
-          overflow: "hidden",
-          boxShadow:
-            "0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 0 rgba(255,255,255,0.1)",
-          border: "3px solid rgba(60,60,60,0.8)",
-          background: "#000",
-          transform: `rotateY(${tilt}deg)`,
+          transform: `rotateX(${breatheX}deg) rotateY(${breatheY}deg)`,
           transformStyle: "preserve-3d",
-          position: "relative",
         }}
       >
-        <Img
-          src={staticFile(`screenshots/${screenshot}`)}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
-        {/* Screen reflection */}
+        {/* Neon border — conic gradient that rotates */}
         <div
           style={{
-            position: "absolute",
-            inset: 0,
-            background:
-              "linear-gradient(165deg, rgba(255,255,255,0.08) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.03) 100%)",
-            pointerEvents: "none",
+            position: "relative",
+            width: PHONE_W + NEON_PAD * 2,
+            height: PHONE_H + NEON_PAD * 2,
+            marginLeft: -NEON_PAD,
+            marginTop: -NEON_PAD,
+            borderRadius: PHONE_R + NEON_PAD,
+            background: `conic-gradient(from ${sweepDeg}deg at 50% 50%, ${neonColor} 0deg, transparent 90deg, transparent 180deg, ${neonColor} 210deg, transparent 300deg, transparent 360deg)`,
+            padding: NEON_PAD,
+            boxShadow: `0 0 20px 4px ${glowColor}`,
           }}
-        />
+        >
+          {/* Phone body — sits inside the neon border */}
+          <div
+            style={{
+              width: PHONE_W,
+              height: PHONE_H,
+              borderRadius: PHONE_R,
+              overflow: "hidden",
+              background: "#000",
+              position: "relative",
+              boxShadow: "0 25px 60px rgba(0,0,0,0.5)",
+            }}
+          >
+            <Img
+              src={staticFile(`screenshots/${screenshot}`)}
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+            {/* Screen reflection */}
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                background:
+                  "linear-gradient(165deg, rgba(255,255,255,0.07) 0%, transparent 40%, transparent 65%, rgba(255,255,255,0.03) 100%)",
+                pointerEvents: "none",
+              }}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -412,7 +452,7 @@ const PlanScene: React.FC = () => {
             transform: `translateY(${phoneY}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0482.PNG" tilt={phoneTilt} glowColor="rgba(80,60,200,0.25)" />
+          <PhoneFrame screenshot="IMG_0482.PNG" tilt={phoneTilt} glowColor="rgba(80,60,200,0.25)" neonColor="#6C5CE7" />
         </div>
         <div
           style={{
@@ -658,6 +698,7 @@ const TimerScene: React.FC = () => {
             screenshot="IMG_0480.PNG"
             tilt={interpolate(phoneProgress, [0, 1], [8, 2])}
             glowColor="rgba(16,185,129,0.25)"
+            neonColor="#10B981"
           />
         </div>
         <div
