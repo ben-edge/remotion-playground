@@ -366,9 +366,9 @@ const HeroScene: React.FC = () => {
   );
 };
 
-// ─── Scene 2: Workout Tracking ───────────────────────────────
+// ─── Scene 2: Training Plan ──────────────────────────────────
 
-const WorkoutScene: React.FC = () => {
+const PlanScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -391,11 +391,11 @@ const WorkoutScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 35% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 35% 50%, #0a0810 0%, #060508 50%, #000 100%)"
       driftX={10}
       driftY={-5}
     >
-      <LightStreak delay={5} angle={-20} color="rgba(232,113,43,0.04)" />
+      <LightStreak delay={5} angle={-20} color="rgba(100,80,200,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -412,7 +412,7 @@ const WorkoutScene: React.FC = () => {
             transform: `translateY(${phoneY}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0491.PNG" tilt={phoneTilt} />
+          <PhoneFrame screenshot="IMG_0482.PNG" tilt={phoneTilt} glowColor="rgba(80,60,200,0.25)" />
         </div>
         <div
           style={{
@@ -432,7 +432,7 @@ const WorkoutScene: React.FC = () => {
               opacity: labelProgress,
             }}
           >
-            Workout Tracking
+            Training Plan
           </div>
           <div
             style={{
@@ -445,10 +445,10 @@ const WorkoutScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            Log every rep.
+            30-week periodized
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              Track your progress.
+              programming.
             </span>
           </div>
           <RevealText
@@ -460,10 +460,10 @@ const WorkoutScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            Sets, reps, RPE and weight — all in one place. View history and build consistency over time.
+            Phased plans that adapt week to week. See your calendar, track distance and know exactly what's next.
           </RevealText>
           <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-            {["Strength", "Hypertrophy", "Endurance"].map((tag, i) => {
+            {["Periodized", "Calendar", "Phases"].map((tag, i) => {
               const p = spring({
                 frame, fps,
                 config: { damping: 200 },
@@ -496,9 +496,9 @@ const WorkoutScene: React.FC = () => {
   );
 };
 
-// ─── Scene 3: Workout Overview ───────────────────────────────
+// ─── Scene 3: Workout Logging ────────────────────────────────
 
-const OverviewScene: React.FC = () => {
+const LoggingScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -517,11 +517,11 @@ const OverviewScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 65% 50%, #0d0a05 0%, #060503 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 65% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
       driftX={-10}
       driftY={-6}
     >
-      <LightStreak delay={8} angle={-30} color="rgba(255,200,100,0.03)" />
+      <LightStreak delay={8} angle={-30} color="rgba(232,113,43,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -550,7 +550,7 @@ const OverviewScene: React.FC = () => {
               opacity: labelProgress,
             }}
           >
-            Structured Plans
+            Workout Logging
           </div>
           <div
             style={{
@@ -563,10 +563,10 @@ const OverviewScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            5 exercises.
+            Log every set.
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              One focused session.
+              Track every lift.
             </span>
           </div>
           <RevealText
@@ -578,7 +578,7 @@ const OverviewScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            Warm up, link routines, swap exercises and preview your plan before you start.
+            RPE, weight, reps — captured set by set. Substitute exercises on the fly and keep moving.
           </RevealText>
         </div>
         <div
@@ -587,16 +587,16 @@ const OverviewScene: React.FC = () => {
             transform: `translateY(${interpolate(phoneProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0492.PNG" tilt={phoneTilt} />
+          <PhoneFrame screenshot="IMG_0481.PNG" tilt={phoneTilt} />
         </div>
       </AbsoluteFill>
     </CinematicScene>
   );
 };
 
-// ─── Scene 4: AI Coach ───────────────────────────────────────
+// ─── Scene 4: Live Timer ─────────────────────────────────────
 
-const CoachScene: React.FC = () => {
+const TimerScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
@@ -620,24 +620,24 @@ const CoachScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 35% 45%, #0a0e1a 0%, #050608 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 35% 45%, #051a10 0%, #030806 50%, #000 100%)"
       driftX={8}
       driftY={-4}
     >
-      {/* Blue ambient glow */}
+      {/* Green ambient glow */}
       <div
         style={{
           position: "absolute",
           width: 600,
           height: 600,
           borderRadius: "50%",
-          background: `radial-gradient(circle, rgba(59,130,246,${glowPulse}) 0%, transparent 70%)`,
+          background: `radial-gradient(circle, rgba(16,185,129,${glowPulse}) 0%, transparent 70%)`,
           left: "15%",
           top: "15%",
           filter: "blur(100px)",
         }}
       />
-      <LightStreak delay={5} angle={-15} color="rgba(59,130,246,0.04)" />
+      <LightStreak delay={5} angle={-15} color="rgba(16,185,129,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -655,9 +655,9 @@ const CoachScene: React.FC = () => {
           }}
         >
           <PhoneFrame
-            screenshot="IMG_0493.PNG"
+            screenshot="IMG_0480.PNG"
             tilt={interpolate(phoneProgress, [0, 1], [8, 2])}
-            glowColor="rgba(59,130,246,0.3)"
+            glowColor="rgba(16,185,129,0.25)"
           />
         </div>
         <div
@@ -670,37 +670,15 @@ const CoachScene: React.FC = () => {
         >
           <div
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
+              fontSize: 12,
+              fontWeight: 700,
+              color: "#10B981",
+              letterSpacing: 5,
+              textTransform: "uppercase",
               opacity: labelProgress,
             }}
           >
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: "#3B82F6",
-                letterSpacing: 5,
-                textTransform: "uppercase",
-              }}
-            >
-              AI Coach
-            </div>
-            <div
-              style={{
-                background: "rgba(59,130,246,0.2)",
-                border: "1px solid rgba(59,130,246,0.3)",
-                color: "#3B82F6",
-                fontSize: 9,
-                fontWeight: 800,
-                padding: "3px 8px",
-                borderRadius: 4,
-                letterSpacing: 1.5,
-              }}
-            >
-              BETA
-            </div>
+            Live Timer
           </div>
           <div
             style={{
@@ -713,10 +691,10 @@ const CoachScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            Your personal
+            Station by station.
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              training assistant.
+              No thinking required.
             </span>
           </div>
           <RevealText
@@ -728,7 +706,7 @@ const CoachScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            Ask why a workout matters. Understand the purpose behind every exercise. AI that knows your goals.
+            Built-in circuit timer with countdowns, station tracking and automatic transitions. Just press start.
           </RevealText>
         </div>
       </AbsoluteFill>
@@ -774,7 +752,7 @@ const FeaturesScene: React.FC = () => {
           gap: 70,
         }}
       >
-        {/* Mobility */}
+        {/* Challenges */}
         <div
           style={{
             display: "flex",
@@ -785,60 +763,7 @@ const FeaturesScene: React.FC = () => {
             transform: `translateY(${interpolate(leftProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0494.PNG" tilt={4} />
-          <div
-            style={{
-              textAlign: "center",
-              opacity: labelProgress,
-              transform: `translateY(${interpolate(labelProgress, [0, 1], [10, 0])}px)`,
-            }}
-          >
-            <div
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                color: "white",
-                letterSpacing: 2,
-              }}
-            >
-              Mobility Lab
-            </div>
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 400,
-                color: "rgba(255,255,255,0.35)",
-                marginTop: 6,
-                maxWidth: 180,
-              }}
-            >
-              Guided routines for flexibility & recovery
-            </div>
-          </div>
-        </div>
-
-        {/* Divider */}
-        <div
-          style={{
-            width: 1,
-            height: dividerHeight,
-            background:
-              "linear-gradient(180deg, transparent, rgba(232,113,43,0.2), transparent)",
-          }}
-        />
-
-        {/* Challenges */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 24,
-            opacity: rightProgress,
-            transform: `translateY(${interpolate(rightProgress, [0, 1], [60, 0])}px)`,
-          }}
-        >
-          <PhoneFrame screenshot="IMG_0495.PNG" tilt={-4} />
+          <PhoneFrame screenshot="IMG_0483.PNG" tilt={4} />
           <div
             style={{
               textAlign: "center",
@@ -865,7 +790,60 @@ const FeaturesScene: React.FC = () => {
                 maxWidth: 180,
               }}
             >
-              Community events & brand partnerships
+              Brand partnerships with Red Bull, Nike & more
+            </div>
+          </div>
+        </div>
+
+        {/* Divider */}
+        <div
+          style={{
+            width: 1,
+            height: dividerHeight,
+            background:
+              "linear-gradient(180deg, transparent, rgba(232,113,43,0.2), transparent)",
+          }}
+        />
+
+        {/* Recovery */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 24,
+            opacity: rightProgress,
+            transform: `translateY(${interpolate(rightProgress, [0, 1], [60, 0])}px)`,
+          }}
+        >
+          <PhoneFrame screenshot="IMG_0484.PNG" tilt={-4} />
+          <div
+            style={{
+              textAlign: "center",
+              opacity: labelProgress,
+              transform: `translateY(${interpolate(labelProgress, [0, 1], [10, 0])}px)`,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: "white",
+                letterSpacing: 2,
+              }}
+            >
+              Recovery
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 400,
+                color: "rgba(255,255,255,0.35)",
+                marginTop: 6,
+                maxWidth: 180,
+              }}
+            >
+              Guided mobility videos for every muscle group
             </div>
           </div>
         </div>
@@ -894,7 +872,7 @@ const OutroScene: React.FC = () => {
     delay: 20,
     durationInFrames: 45,
   });
-  const scoreValue = Math.round(interpolate(scoreSpring, [0, 1], [0, 51]));
+  const scoreValue = Math.round(interpolate(scoreSpring, [0, 1], [0, 90]));
 
   const scoreGlow = interpolate(
     Math.sin(frame * 0.06),
@@ -980,7 +958,7 @@ const OutroScene: React.FC = () => {
               maxWidth: 380,
             }}
           >
-            Consistency, intensity and progression — captured in one number that evolves with you.
+            32-day streak. 16km this week. Your dashboard tracks consistency, intensity and progression.
           </RevealText>
           <div
             style={{
@@ -1013,7 +991,7 @@ const OutroScene: React.FC = () => {
             transform: `translateY(${interpolate(phoneProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0496.PNG" tilt={-3} />
+          <PhoneFrame screenshot="IMG_0479.PNG" tilt={-3} />
         </div>
       </AbsoluteFill>
     </CinematicScene>
@@ -1038,7 +1016,7 @@ export const MyComposition: React.FC = () => {
       />
 
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <WorkoutScene />
+        <PlanScene />
       </TransitionSeries.Sequence>
 
       <TransitionSeries.Transition
@@ -1047,7 +1025,7 @@ export const MyComposition: React.FC = () => {
       />
 
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <OverviewScene />
+        <LoggingScene />
       </TransitionSeries.Sequence>
 
       <TransitionSeries.Transition
@@ -1056,7 +1034,7 @@ export const MyComposition: React.FC = () => {
       />
 
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <CoachScene />
+        <TimerScene />
       </TransitionSeries.Sequence>
 
       <TransitionSeries.Transition
