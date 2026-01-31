@@ -1,7 +1,9 @@
 import {
   AbsoluteFill,
+  Easing,
   Img,
   interpolate,
+  random,
   spring,
   staticFile,
   useCurrentFrame,
@@ -21,112 +23,351 @@ const { fontFamily } = loadFont("normal", {
 });
 
 const ORANGE = "#E8712B";
-const DARK = "#1A1A1A";
 
-// ─── Phone Frame ─────────────────────────────────────────────
-const PhoneFrame: React.FC<{
-  screenshot: string;
-  style?: React.CSSProperties;
-}> = ({ screenshot, style }) => {
+// ─── Cinematic Overlays ──────────────────────────────────────
+
+const FilmGrain: React.FC = () => {
+  const frame = useCurrentFrame();
+  const seed = frame * 17;
+  return (
+    <AbsoluteFill
+      style={{
+        background: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' seed='${seed}' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
+        opacity: 0.03,
+        mixBlendMode: "overlay",
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
+
+const Vignette: React.FC = () => (
+  <AbsoluteFill
+    style={{
+      background:
+        "radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%)",
+      pointerEvents: "none",
+    }}
+  />
+);
+
+const Letterbox: React.FC = () => null;
+
+const AmbientParticles: React.FC<{ count?: number; color?: string }> = ({
+  count = 25,
+  color = "rgba(232,113,43,0.15)",
+}) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", overflow: "hidden" }}>
+      {Array.from({ length: count }).map((_, i) => {
+        const x = random(`x-${i}`) * width;
+        const baseY = random(`y-${i}`) * height;
+        const size = 2 + random(`s-${i}`) * 4;
+        const speed = 0.15 + random(`sp-${i}`) * 0.35;
+        const drift = Math.sin((frame * speed * 0.03) + random(`d-${i}`) * Math.PI * 2) * 30;
+        const y = (baseY - frame * speed * 0.8) % (height + 40);
+        const opacity = interpolate(
+          Math.sin(frame * 0.02 + random(`o-${i}`) * Math.PI * 2),
+          [-1, 1],
+          [0.1, 0.6]
+        );
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: x + drift,
+              top: y < 0 ? y + height + 40 : y,
+              width: size,
+              height: size,
+              borderRadius: "50%",
+              background: color,
+              filter: `blur(${size > 4 ? 2 : 1}px)`,
+              opacity,
+            }}
+          />
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+const LightStreak: React.FC<{
+  delay?: number;
+  angle?: number;
+  color?: string;
+}> = ({ delay = 0, angle = -25, color = "rgba(232,113,43,0.06)" }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const progress = interpolate(frame - delay, [0, 3 * fps], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: Easing.inOut(Easing.quad),
+  });
+  const x = interpolate(progress, [0, 1], [-600, 1800]);
   return (
     <div
       style={{
-        width: 280,
-        height: 560,
-        borderRadius: 36,
-        overflow: "hidden",
-        boxShadow: "0 25px 60px rgba(0,0,0,0.4)",
-        border: "4px solid #333",
-        background: "#000",
+        position: "absolute",
+        top: 0,
+        left: x,
+        width: 200,
+        height: "150%",
+        background: `linear-gradient(90deg, transparent, ${color}, transparent)`,
+        transform: `rotate(${angle}deg)`,
+        transformOrigin: "center center",
+        filter: "blur(40px)",
+        pointerEvents: "none",
+      }}
+    />
+  );
+};
+
+// ─── Cinematic Phone Frame ───────────────────────────────────
+
+const PhoneFrame: React.FC<{
+  screenshot: string;
+  tilt?: number;
+  glowColor?: string;
+}> = ({ screenshot, tilt = 0, glowColor = "rgba(232,113,43,0.3)" }) => {
+  return (
+    <div
+      style={{
+        position: "relative",
+        perspective: 1200,
         flexShrink: 0,
-        ...style,
       }}
     >
-      <Img
-        src={staticFile(`screenshots/${screenshot}`)}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+      {/* Glow behind phone */}
+      <div
+        style={{
+          position: "absolute",
+          inset: -40,
+          borderRadius: 60,
+          background: `radial-gradient(ellipse at center, ${glowColor} 0%, transparent 70%)`,
+          filter: "blur(40px)",
+        }}
       />
+      <div
+        style={{
+          width: 220,
+          height: 440,
+          borderRadius: 34,
+          overflow: "hidden",
+          boxShadow:
+            "0 30px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08), inset 0 1px 0 rgba(255,255,255,0.1)",
+          border: "3px solid rgba(60,60,60,0.8)",
+          background: "#000",
+          transform: `rotateY(${tilt}deg)`,
+          transformStyle: "preserve-3d",
+          position: "relative",
+        }}
+      >
+        <Img
+          src={staticFile(`screenshots/${screenshot}`)}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+        {/* Screen reflection */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "linear-gradient(165deg, rgba(255,255,255,0.08) 0%, transparent 40%, transparent 60%, rgba(255,255,255,0.03) 100%)",
+            pointerEvents: "none",
+          }}
+        />
+      </div>
     </div>
   );
 };
 
-// ─── Scene 1: Hero Intro ─────────────────────────────────────
-const HeroScene: React.FC = () => {
+// ─── Cinematic wrapper with slow drift ───────────────────────
+
+const CinematicScene: React.FC<{
+  children: React.ReactNode;
+  bg: string;
+  driftX?: number;
+  driftY?: number;
+  driftScale?: number;
+}> = ({ children, bg, driftX = -15, driftY = -8, driftScale = 0.02 }) => {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const progress = frame / durationInFrames;
+  const x = interpolate(progress, [0, 1], [0, driftX]);
+  const y = interpolate(progress, [0, 1], [0, driftY]);
+  const scale = 1 + progress * driftScale;
+
+  return (
+    <AbsoluteFill style={{ background: bg, fontFamily, overflow: "hidden" }}>
+      <AbsoluteFill
+        style={{
+          transform: `translate(${x}px, ${y}px) scale(${scale})`,
+        }}
+      >
+        {children}
+      </AbsoluteFill>
+      <AmbientParticles />
+      <Vignette />
+      <FilmGrain />
+      <Letterbox />
+    </AbsoluteFill>
+  );
+};
+
+// ─── Animated text reveal helper ─────────────────────────────
+
+const RevealText: React.FC<{
+  children: string;
+  delay: number;
+  style?: React.CSSProperties;
+  stagger?: number;
+}> = ({ children, delay, style, stagger = 3 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const words = children.split(" ");
 
-  const titleY = interpolate(
-    spring({ frame, fps, config: { damping: 200 } }),
-    [0, 1],
-    [60, 0]
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "0 8px", ...style }}>
+      {words.map((word, i) => {
+        const wordProgress = spring({
+          frame,
+          fps,
+          config: { damping: 200 },
+          delay: delay + i * stagger,
+        });
+        const y = interpolate(wordProgress, [0, 1], [20, 0]);
+        return (
+          <span
+            key={i}
+            style={{
+              opacity: wordProgress,
+              transform: `translateY(${y}px)`,
+              display: "inline-block",
+            }}
+          >
+            {word}
+          </span>
+        );
+      })}
+    </div>
   );
-  const titleOpacity = spring({ frame, fps, config: { damping: 200 } });
+};
+
+// ─── Scene 1: Cinematic Hero ─────────────────────────────────
+
+const HeroScene: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps, durationInFrames } = useVideoConfig();
+
+  const titleScale = interpolate(
+    spring({ frame, fps, config: { damping: 200 }, delay: 15 }),
+    [0, 1],
+    [0.8, 1]
+  );
+  const titleOpacity = spring({ frame, fps, config: { damping: 200 }, delay: 15 });
 
   const taglineProgress = spring({
     frame,
     fps,
     config: { damping: 200 },
-    delay: 12,
+    delay: 30,
   });
-  const taglineY = interpolate(taglineProgress, [0, 1], [40, 0]);
+  const taglineY = interpolate(taglineProgress, [0, 1], [30, 0]);
 
   const lineWidth = interpolate(
-    spring({ frame, fps, config: { damping: 200 }, delay: 20 }),
+    spring({ frame, fps, config: { damping: 200 }, delay: 40 }),
     [0, 1],
-    [0, 120]
+    [0, 160]
+  );
+
+  // Ambient glow pulse
+  const glowRadius = interpolate(
+    frame,
+    [0, durationInFrames],
+    [300, 500]
+  );
+  const glowOpacity = interpolate(
+    Math.sin(frame * 0.04),
+    [-1, 1],
+    [0.15, 0.35]
   );
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(135deg, ${DARK} 0%, #2D1810 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "column",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 50% 50%, #1a0e05 0%, #0a0604 50%, #000000 100%)"
+      driftX={0}
+      driftY={0}
+      driftScale={0.03}
     >
+      {/* Warm center glow */}
       <div
         style={{
-          fontSize: 72,
-          fontWeight: 900,
-          color: "white",
-          letterSpacing: -2,
-          opacity: titleOpacity,
-          transform: `translateY(${titleY}px)`,
-        }}
-      >
-        <span style={{ color: ORANGE }}>Edge</span>
-      </div>
-      <div
-        style={{
-          width: lineWidth,
-          height: 3,
-          background: ORANGE,
-          marginTop: 16,
-          marginBottom: 16,
-          borderRadius: 2,
+          position: "absolute",
+          left: "50%",
+          top: "50%",
+          width: glowRadius * 2,
+          height: glowRadius * 2,
+          marginLeft: -glowRadius,
+          marginTop: -glowRadius,
+          borderRadius: "50%",
+          background: `radial-gradient(circle, rgba(232,113,43,${glowOpacity}) 0%, transparent 70%)`,
+          filter: "blur(80px)",
         }}
       />
-      <div
+      <LightStreak delay={10} />
+      <AbsoluteFill
         style={{
-          fontSize: 22,
-          fontWeight: 600,
-          color: "rgba(255,255,255,0.7)",
-          opacity: taglineProgress,
-          transform: `translateY(${taglineY}px)`,
-          letterSpacing: 4,
-          textTransform: "uppercase",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexDirection: "column",
         }}
       >
-        Train Smarter
-      </div>
-    </AbsoluteFill>
+        <div
+          style={{
+            fontSize: 80,
+            fontWeight: 900,
+            color: ORANGE,
+            letterSpacing: -3,
+            opacity: titleOpacity,
+            transform: `scale(${titleScale})`,
+            textShadow: "0 0 80px rgba(232,113,43,0.4)",
+          }}
+        >
+          Edge
+        </div>
+        <div
+          style={{
+            width: lineWidth,
+            height: 2,
+            background: `linear-gradient(90deg, transparent, ${ORANGE}, transparent)`,
+            marginTop: 20,
+            marginBottom: 20,
+          }}
+        />
+        <div
+          style={{
+            fontSize: 18,
+            fontWeight: 600,
+            color: "rgba(255,255,255,0.5)",
+            opacity: taglineProgress,
+            transform: `translateY(${taglineY}px)`,
+            letterSpacing: 8,
+            textTransform: "uppercase",
+          }}
+        >
+          Train Smarter
+        </div>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
 // ─── Scene 2: Workout Tracking ───────────────────────────────
+
 const WorkoutScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -134,625 +375,659 @@ const WorkoutScene: React.FC = () => {
   const phoneProgress = spring({
     frame,
     fps,
-    config: { damping: 15, stiffness: 80 },
-    delay: 5,
-  });
-  const phoneX = interpolate(phoneProgress, [0, 1], [-300, 0]);
-  const phoneRotate = interpolate(phoneProgress, [0, 1], [-8, 2]);
-
-  const textProgress = spring({
-    frame,
-    fps,
     config: { damping: 200 },
-    delay: 15,
+    delay: 8,
   });
-  const textX = interpolate(textProgress, [0, 1], [60, 0]);
+  const phoneY = interpolate(phoneProgress, [0, 1], [80, 0]);
+  const phoneTilt = interpolate(phoneProgress, [0, 1], [12, 3]);
 
-  const badgeProgress = spring({
-    frame,
-    fps,
-    config: { damping: 12 },
-    delay: 35,
+  const labelProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 18,
   });
+  const headlineProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 25,
+  });
+  const headlineY = interpolate(headlineProgress, [0, 1], [30, 0]);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(160deg, ${DARK} 0%, #1a1208 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 80,
-        padding: "0 80px",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 35% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
+      driftX={10}
+      driftY={-5}
     >
-      <div
-        style={{
-          transform: `translateX(${phoneX}px) rotate(${phoneRotate}deg)`,
-        }}
-      >
-        <PhoneFrame screenshot="IMG_0491.PNG" />
-      </div>
-      <div
+      <LightStreak delay={5} angle={-20} color="rgba(232,113,43,0.04)" />
+      <AbsoluteFill
         style={{
           display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          maxWidth: 500,
-          opacity: textProgress,
-          transform: `translateX(${textX}px)`,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 80,
+          padding: "0 90px",
         }}
       >
         <div
           style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: ORANGE,
-            letterSpacing: 3,
-            textTransform: "uppercase",
+            opacity: phoneProgress,
+            transform: `translateY(${phoneY}px)`,
           }}
         >
-          Workout Tracking
-        </div>
-        <div
-          style={{
-            fontSize: 40,
-            fontWeight: 800,
-            color: "white",
-            lineHeight: 1.15,
-            letterSpacing: -1,
-          }}
-        >
-          Log every rep.
-          <br />
-          Track your progress.
-        </div>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.55)",
-            lineHeight: 1.6,
-          }}
-        >
-          Sets, reps, RPE, and weight — all in one place. View history and
-          build consistency over time.
+          <PhoneFrame screenshot="IMG_0491.PNG" tilt={phoneTilt} />
         </div>
         <div
           style={{
             display: "flex",
-            gap: 12,
-            marginTop: 8,
+            flexDirection: "column",
+            gap: 18,
+            maxWidth: 460,
           }}
         >
-          {["Strength", "Hypertrophy", "Endurance"].map((tag, i) => (
-            <div
-              key={tag}
-              style={{
-                background: "rgba(232,113,43,0.15)",
-                color: ORANGE,
-                fontSize: 13,
-                fontWeight: 700,
-                padding: "6px 14px",
-                borderRadius: 20,
-                transform: `scale(${interpolate(
-                  spring({
-                    frame,
-                    fps,
-                    config: { damping: 12 },
-                    delay: 35 + i * 5,
-                  }),
-                  [0, 1],
-                  [0.5, 1]
-                )})`,
-                opacity: badgeProgress,
-              }}
-            >
-              {tag}
-            </div>
-          ))}
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: ORANGE,
+              letterSpacing: 5,
+              textTransform: "uppercase",
+              opacity: labelProgress,
+            }}
+          >
+            Workout Tracking
+          </div>
+          <div
+            style={{
+              fontSize: 38,
+              fontWeight: 800,
+              color: "white",
+              lineHeight: 1.1,
+              letterSpacing: -1.5,
+              opacity: headlineProgress,
+              transform: `translateY(${headlineY}px)`,
+            }}
+          >
+            Log every rep.
+            <br />
+            <span style={{ color: "rgba(255,255,255,0.4)" }}>
+              Track your progress.
+            </span>
+          </div>
+          <RevealText
+            delay={35}
+            style={{
+              fontSize: 16,
+              fontWeight: 400,
+              color: "rgba(255,255,255,0.4)",
+              lineHeight: 1.7,
+            }}
+          >
+            Sets, reps, RPE and weight — all in one place. View history and build consistency over time.
+          </RevealText>
+          <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
+            {["Strength", "Hypertrophy", "Endurance"].map((tag, i) => {
+              const p = spring({
+                frame, fps,
+                config: { damping: 200 },
+                delay: 50 + i * 6,
+              });
+              return (
+                <div
+                  key={tag}
+                  style={{
+                    background: "rgba(232,113,43,0.1)",
+                    border: "1px solid rgba(232,113,43,0.2)",
+                    color: ORANGE,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: "5px 14px",
+                    borderRadius: 20,
+                    opacity: p,
+                    transform: `translateY(${interpolate(p, [0, 1], [10, 0])}px)`,
+                    letterSpacing: 1,
+                  }}
+                >
+                  {tag}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </div>
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
 // ─── Scene 3: Workout Overview ───────────────────────────────
+
 const OverviewScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const phoneProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 5,
+    frame, fps, config: { damping: 200 }, delay: 8,
   });
-  const phoneScale = interpolate(phoneProgress, [0, 1], [0.85, 1]);
+  const phoneTilt = interpolate(phoneProgress, [0, 1], [-12, -3]);
 
-  const textProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 12,
+  const labelProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 15,
   });
-  const textY = interpolate(textProgress, [0, 1], [30, 0]);
+  const headlineProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 22,
+  });
+  const headlineY = interpolate(headlineProgress, [0, 1], [30, 0]);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(160deg, #0D0D0D 0%, #1a0e08 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 80,
-        padding: "0 80px",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 65% 50%, #0d0a05 0%, #060503 50%, #000 100%)"
+      driftX={-10}
+      driftY={-6}
     >
-      <div
+      <LightStreak delay={8} angle={-30} color="rgba(255,200,100,0.03)" />
+      <AbsoluteFill
         style={{
           display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          maxWidth: 480,
-          opacity: textProgress,
-          transform: `translateY(${textY}px)`,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 80,
+          padding: "0 90px",
         }}
       >
         <div
           style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: ORANGE,
-            letterSpacing: 3,
-            textTransform: "uppercase",
+            display: "flex",
+            flexDirection: "column",
+            gap: 18,
+            maxWidth: 460,
           }}
         >
-          Structured Plans
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: ORANGE,
+              letterSpacing: 5,
+              textTransform: "uppercase",
+              opacity: labelProgress,
+            }}
+          >
+            Structured Plans
+          </div>
+          <div
+            style={{
+              fontSize: 38,
+              fontWeight: 800,
+              color: "white",
+              lineHeight: 1.1,
+              letterSpacing: -1.5,
+              opacity: headlineProgress,
+              transform: `translateY(${headlineY}px)`,
+            }}
+          >
+            5 exercises.
+            <br />
+            <span style={{ color: "rgba(255,255,255,0.4)" }}>
+              One focused session.
+            </span>
+          </div>
+          <RevealText
+            delay={32}
+            style={{
+              fontSize: 16,
+              fontWeight: 400,
+              color: "rgba(255,255,255,0.4)",
+              lineHeight: 1.7,
+            }}
+          >
+            Warm up, link routines, swap exercises and preview your plan before you start.
+          </RevealText>
         </div>
         <div
           style={{
-            fontSize: 40,
-            fontWeight: 800,
-            color: "white",
-            lineHeight: 1.15,
-            letterSpacing: -1,
+            opacity: phoneProgress,
+            transform: `translateY(${interpolate(phoneProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          5 exercises.
-          <br />
-          One focused session.
+          <PhoneFrame screenshot="IMG_0492.PNG" tilt={phoneTilt} />
         </div>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.55)",
-            lineHeight: 1.6,
-          }}
-        >
-          Warm up, link routines, swap exercises, and preview your plan
-          before you start. Your workouts, organized.
-        </div>
-      </div>
-      <div
-        style={{
-          transform: `scale(${phoneScale})`,
-          opacity: phoneProgress,
-        }}
-      >
-        <PhoneFrame screenshot="IMG_0492.PNG" />
-      </div>
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
 // ─── Scene 4: AI Coach ───────────────────────────────────────
+
 const CoachScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const phoneProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 5,
+    frame, fps, config: { damping: 200 }, delay: 8,
   });
 
-  const textProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 10,
+  const labelProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 15,
   });
-  const textY = interpolate(textProgress, [0, 1], [40, 0]);
+  const headlineProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 22,
+  });
+  const headlineY = interpolate(headlineProgress, [0, 1], [30, 0]);
 
   const glowPulse = interpolate(
-    frame,
-    [0, 30, 60, 90],
-    [0.3, 0.6, 0.3, 0.6],
-    { extrapolateRight: "extend" }
+    Math.sin(frame * 0.05),
+    [-1, 1],
+    [0.15, 0.4]
   );
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(160deg, ${DARK} 0%, #0a1628 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 80,
-        padding: "0 80px",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 35% 45%, #0a0e1a 0%, #050608 50%, #000 100%)"
+      driftX={8}
+      driftY={-4}
     >
-      {/* Subtle glow behind phone */}
+      {/* Blue ambient glow */}
       <div
         style={{
           position: "absolute",
-          width: 400,
-          height: 400,
+          width: 600,
+          height: 600,
           borderRadius: "50%",
           background: `radial-gradient(circle, rgba(59,130,246,${glowPulse}) 0%, transparent 70%)`,
-          left: "22%",
-          top: "20%",
-          filter: "blur(60px)",
+          left: "15%",
+          top: "15%",
+          filter: "blur(100px)",
         }}
       />
-      <div
-        style={{
-          transform: `translateY(${interpolate(phoneProgress, [0, 1], [40, 0])}px)`,
-          opacity: phoneProgress,
-        }}
-      >
-        <PhoneFrame screenshot="IMG_0493.PNG" />
-      </div>
-      <div
+      <LightStreak delay={5} angle={-15} color="rgba(59,130,246,0.04)" />
+      <AbsoluteFill
         style={{
           display: "flex",
-          flexDirection: "column",
-          gap: 16,
-          maxWidth: 500,
-          opacity: textProgress,
-          transform: `translateY(${textY}px)`,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 80,
+          padding: "0 90px",
         }}
       >
+        <div
+          style={{
+            opacity: phoneProgress,
+            transform: `translateY(${interpolate(phoneProgress, [0, 1], [60, 0])}px)`,
+          }}
+        >
+          <PhoneFrame
+            screenshot="IMG_0493.PNG"
+            tilt={interpolate(phoneProgress, [0, 1], [8, 2])}
+            glowColor="rgba(59,130,246,0.3)"
+          />
+        </div>
         <div
           style={{
             display: "flex",
-            alignItems: "center",
-            gap: 10,
+            flexDirection: "column",
+            gap: 18,
+            maxWidth: 460,
           }}
         >
           <div
             style={{
-              fontSize: 14,
-              fontWeight: 700,
-              color: "#3B82F6",
-              letterSpacing: 3,
-              textTransform: "uppercase",
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              opacity: labelProgress,
             }}
           >
-            AI Coach
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: "#3B82F6",
+                letterSpacing: 5,
+                textTransform: "uppercase",
+              }}
+            >
+              AI Coach
+            </div>
+            <div
+              style={{
+                background: "rgba(59,130,246,0.2)",
+                border: "1px solid rgba(59,130,246,0.3)",
+                color: "#3B82F6",
+                fontSize: 9,
+                fontWeight: 800,
+                padding: "3px 8px",
+                borderRadius: 4,
+                letterSpacing: 1.5,
+              }}
+            >
+              BETA
+            </div>
           </div>
           <div
             style={{
-              background: "#3B82F6",
-              color: "white",
-              fontSize: 10,
+              fontSize: 38,
               fontWeight: 800,
-              padding: "3px 8px",
-              borderRadius: 4,
-              letterSpacing: 1,
+              color: "white",
+              lineHeight: 1.1,
+              letterSpacing: -1.5,
+              opacity: headlineProgress,
+              transform: `translateY(${headlineY}px)`,
             }}
           >
-            BETA
+            Your personal
+            <br />
+            <span style={{ color: "rgba(255,255,255,0.4)" }}>
+              training assistant.
+            </span>
           </div>
+          <RevealText
+            delay={32}
+            style={{
+              fontSize: 16,
+              fontWeight: 400,
+              color: "rgba(255,255,255,0.4)",
+              lineHeight: 1.7,
+            }}
+          >
+            Ask why a workout matters. Understand the purpose behind every exercise. AI that knows your goals.
+          </RevealText>
         </div>
-        <div
-          style={{
-            fontSize: 40,
-            fontWeight: 800,
-            color: "white",
-            lineHeight: 1.15,
-            letterSpacing: -1,
-          }}
-        >
-          Your personal
-          <br />
-          training assistant.
-        </div>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.55)",
-            lineHeight: 1.6,
-          }}
-        >
-          Ask why a workout matters. Understand the purpose behind every
-          exercise. AI that knows your goals and your plan.
-        </div>
-      </div>
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
-// ─── Scene 5: Mobility + Challenges split ────────────────────
+// ─── Scene 5: Dual Feature Showcase ──────────────────────────
+
 const FeaturesScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const leftProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 5,
+    frame, fps, config: { damping: 200 }, delay: 8,
   });
   const rightProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 15,
+    frame, fps, config: { damping: 200 }, delay: 20,
+  });
+  const labelProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 35,
   });
 
-  const labelProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 25,
-  });
+  const dividerHeight = interpolate(
+    spring({ frame, fps, config: { damping: 200 }, delay: 28 }),
+    [0, 1],
+    [0, 400]
+  );
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(160deg, ${DARK} 0%, #1a1208 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 60,
-        padding: "0 60px",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 50% 50%, #0d0a05 0%, #060503 50%, #000 100%)"
+      driftX={0}
+      driftY={-6}
     >
-      {/* Mobility phone */}
-      <div
+      <LightStreak delay={10} angle={-25} color="rgba(232,113,43,0.03)" />
+      <AbsoluteFill
         style={{
           display: "flex",
-          flexDirection: "column",
+          flexDirection: "row",
           alignItems: "center",
-          gap: 20,
-          opacity: leftProgress,
-          transform: `translateY(${interpolate(leftProgress, [0, 1], [50, 0])}px)`,
+          justifyContent: "center",
+          gap: 70,
         }}
       >
-        <PhoneFrame screenshot="IMG_0494.PNG" />
+        {/* Mobility */}
         <div
           style={{
-            fontSize: 15,
-            fontWeight: 700,
-            color: "white",
-            textAlign: "center",
-            opacity: labelProgress,
-            letterSpacing: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 24,
+            opacity: leftProgress,
+            transform: `translateY(${interpolate(leftProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          Mobility Lab
+          <PhoneFrame screenshot="IMG_0494.PNG" tilt={4} />
+          <div
+            style={{
+              textAlign: "center",
+              opacity: labelProgress,
+              transform: `translateY(${interpolate(labelProgress, [0, 1], [10, 0])}px)`,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: "white",
+                letterSpacing: 2,
+              }}
+            >
+              Mobility Lab
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 400,
+                color: "rgba(255,255,255,0.35)",
+                marginTop: 6,
+                maxWidth: 180,
+              }}
+            >
+              Guided routines for flexibility & recovery
+            </div>
+          </div>
         </div>
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.45)",
-            textAlign: "center",
-            maxWidth: 200,
-            opacity: labelProgress,
-          }}
-        >
-          Guided routines for flexibility & recovery
-        </div>
-      </div>
 
-      {/* Divider */}
-      <div
-        style={{
-          width: 1,
-          height: interpolate(
-            spring({ frame, fps, config: { damping: 200 }, delay: 20 }),
-            [0, 1],
-            [0, 300]
-          ),
-          background: "rgba(255,255,255,0.1)",
-        }}
-      />
+        {/* Divider */}
+        <div
+          style={{
+            width: 1,
+            height: dividerHeight,
+            background:
+              "linear-gradient(180deg, transparent, rgba(232,113,43,0.2), transparent)",
+          }}
+        />
 
-      {/* Challenges phone */}
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 20,
-          opacity: rightProgress,
-          transform: `translateY(${interpolate(rightProgress, [0, 1], [50, 0])}px)`,
-        }}
-      >
-        <PhoneFrame screenshot="IMG_0495.PNG" />
+        {/* Challenges */}
         <div
           style={{
-            fontSize: 15,
-            fontWeight: 700,
-            color: "white",
-            textAlign: "center",
-            opacity: labelProgress,
-            letterSpacing: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 24,
+            opacity: rightProgress,
+            transform: `translateY(${interpolate(rightProgress, [0, 1], [60, 0])}px)`,
           }}
         >
-          Challenges
+          <PhoneFrame screenshot="IMG_0495.PNG" tilt={-4} />
+          <div
+            style={{
+              textAlign: "center",
+              opacity: labelProgress,
+              transform: `translateY(${interpolate(labelProgress, [0, 1], [10, 0])}px)`,
+            }}
+          >
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: "white",
+                letterSpacing: 2,
+              }}
+            >
+              Challenges
+            </div>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 400,
+                color: "rgba(255,255,255,0.35)",
+                marginTop: 6,
+                maxWidth: 180,
+              }}
+            >
+              Community events & brand partnerships
+            </div>
+          </div>
         </div>
-        <div
-          style={{
-            fontSize: 12,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.45)",
-            textAlign: "center",
-            maxWidth: 200,
-            opacity: labelProgress,
-          }}
-        >
-          Community events & brand partnerships
-        </div>
-      </div>
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
 // ─── Scene 6: Edge Score + CTA ───────────────────────────────
+
 const OutroScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   const phoneProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 5,
+    frame, fps, config: { damping: 200 }, delay: 8,
   });
 
-  const scoreProgress = spring({
-    frame,
-    fps,
-    config: { damping: 12 },
-    delay: 15,
+  const labelProgress = spring({
+    frame, fps, config: { damping: 200 }, delay: 15,
   });
-  const scoreValue = Math.round(interpolate(scoreProgress, [0, 1], [0, 51]));
+
+  const scoreSpring = spring({
+    frame, fps,
+    config: { damping: 200 },
+    delay: 20,
+    durationInFrames: 45,
+  });
+  const scoreValue = Math.round(interpolate(scoreSpring, [0, 1], [0, 51]));
+
+  const scoreGlow = interpolate(
+    Math.sin(frame * 0.06),
+    [-1, 1],
+    [0.2, 0.5]
+  );
 
   const ctaProgress = spring({
-    frame,
-    fps,
-    config: { damping: 200 },
-    delay: 40,
+    frame, fps, config: { damping: 200 }, delay: 55,
   });
-  const ctaY = interpolate(ctaProgress, [0, 1], [30, 0]);
+  const ctaY = interpolate(ctaProgress, [0, 1], [20, 0]);
 
   return (
-    <AbsoluteFill
-      style={{
-        background: `linear-gradient(160deg, ${DARK} 0%, #1a0e08 100%)`,
-        fontFamily,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 80,
-        padding: "0 80px",
-      }}
+    <CinematicScene
+      bg="radial-gradient(ellipse at 40% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
+      driftX={-8}
+      driftY={-4}
     >
-      <div
+      <LightStreak delay={10} angle={-35} color="rgba(232,113,43,0.05)" />
+      <AbsoluteFill
         style={{
           display: "flex",
-          flexDirection: "column",
-          gap: 20,
-          maxWidth: 480,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 80,
+          padding: "0 90px",
         }}
       >
-        <div
-          style={{
-            fontSize: 14,
-            fontWeight: 700,
-            color: ORANGE,
-            letterSpacing: 3,
-            textTransform: "uppercase",
-            opacity: spring({ frame, fps, config: { damping: 200 }, delay: 10 }),
-          }}
-        >
-          Your Fitness Score
-        </div>
         <div
           style={{
             display: "flex",
-            alignItems: "baseline",
-            gap: 12,
+            flexDirection: "column",
+            gap: 20,
+            maxWidth: 460,
           }}
         >
           <div
             style={{
-              fontSize: 96,
-              fontWeight: 900,
-              color: "white",
-              lineHeight: 1,
-              opacity: scoreProgress,
+              fontSize: 12,
+              fontWeight: 700,
+              color: ORANGE,
+              letterSpacing: 5,
+              textTransform: "uppercase",
+              opacity: labelProgress,
             }}
           >
-            {scoreValue}
+            Your Fitness Score
           </div>
-          <div
-            style={{
-              fontSize: 18,
-              fontWeight: 600,
-              color: "rgba(255,255,255,0.4)",
-              opacity: scoreProgress,
-            }}
-          >
-            / 100
+          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+            <div
+              style={{
+                fontSize: 90,
+                fontWeight: 900,
+                color: "white",
+                lineHeight: 1,
+                opacity: interpolate(scoreSpring, [0, 0.1], [0, 1], {
+                  extrapolateRight: "clamp",
+                }),
+                textShadow: `0 0 60px rgba(232,113,43,${scoreGlow})`,
+              }}
+            >
+              {scoreValue}
+            </div>
+            <div
+              style={{
+                fontSize: 20,
+                fontWeight: 600,
+                color: "rgba(255,255,255,0.25)",
+                opacity: scoreSpring,
+              }}
+            >
+              / 100
+            </div>
           </div>
-        </div>
-        <div
-          style={{
-            fontSize: 17,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.55)",
-            lineHeight: 1.6,
-            maxWidth: 400,
-          }}
-        >
-          Track consistency, intensity, and progression — all captured in one
-          number. Your Edge Score evolves with you.
-        </div>
-        <div
-          style={{
-            marginTop: 16,
-            opacity: ctaProgress,
-            transform: `translateY(${ctaY}px)`,
-          }}
-        >
-          <div
+          <RevealText
+            delay={40}
             style={{
-              display: "inline-flex",
-              background: ORANGE,
-              color: "white",
               fontSize: 16,
-              fontWeight: 800,
-              padding: "14px 36px",
-              borderRadius: 30,
-              letterSpacing: 1,
+              fontWeight: 400,
+              color: "rgba(255,255,255,0.4)",
+              lineHeight: 1.7,
+              maxWidth: 380,
             }}
           >
-            Start Your Edge
+            Consistency, intensity and progression — captured in one number that evolves with you.
+          </RevealText>
+          <div
+            style={{
+              marginTop: 20,
+              opacity: ctaProgress,
+              transform: `translateY(${ctaY}px)`,
+            }}
+          >
+            <div
+              style={{
+                display: "inline-flex",
+                background: `linear-gradient(135deg, ${ORANGE}, #c45a1a)`,
+                color: "white",
+                fontSize: 14,
+                fontWeight: 800,
+                padding: "14px 40px",
+                borderRadius: 30,
+                letterSpacing: 2,
+                textTransform: "uppercase",
+                boxShadow: "0 10px 40px rgba(232,113,43,0.3)",
+              }}
+            >
+              Start Your Edge
+            </div>
           </div>
         </div>
-      </div>
-      <div
-        style={{
-          opacity: phoneProgress,
-          transform: `scale(${interpolate(phoneProgress, [0, 1], [0.9, 1])})`,
-        }}
-      >
-        <PhoneFrame screenshot="IMG_0496.PNG" />
-      </div>
-    </AbsoluteFill>
+        <div
+          style={{
+            opacity: phoneProgress,
+            transform: `translateY(${interpolate(phoneProgress, [0, 1], [60, 0])}px)`,
+          }}
+        >
+          <PhoneFrame screenshot="IMG_0496.PNG" tilt={-3} />
+        </div>
+      </AbsoluteFill>
+    </CinematicScene>
   );
 };
 
-// ─── Main Composition ────────────────────────────────────────
-const SCENE_DURATION = 120; // 4 seconds per scene at 30fps
-const TRANSITION_DURATION = 18; // 0.6 second transitions
+// ─── Final Composition ───────────────────────────────────────
+
+const SCENE_DURATION = 150; // 5 seconds per scene
+const TRANSITION_DURATION = 24; // 0.8 second transitions
 
 export const MyComposition: React.FC = () => {
   return (
     <TransitionSeries>
-      {/* Scene 1: Hero */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <HeroScene />
       </TransitionSeries.Sequence>
@@ -762,7 +1037,6 @@ export const MyComposition: React.FC = () => {
         timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
       />
 
-      {/* Scene 2: Workout Tracking */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <WorkoutScene />
       </TransitionSeries.Sequence>
@@ -772,7 +1046,6 @@ export const MyComposition: React.FC = () => {
         timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
       />
 
-      {/* Scene 3: Workout Overview */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <OverviewScene />
       </TransitionSeries.Sequence>
@@ -782,7 +1055,6 @@ export const MyComposition: React.FC = () => {
         timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
       />
 
-      {/* Scene 4: AI Coach */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <CoachScene />
       </TransitionSeries.Sequence>
@@ -792,7 +1064,6 @@ export const MyComposition: React.FC = () => {
         timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
       />
 
-      {/* Scene 5: Mobility + Challenges */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <FeaturesScene />
       </TransitionSeries.Sequence>
@@ -802,7 +1073,6 @@ export const MyComposition: React.FC = () => {
         timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
       />
 
-      {/* Scene 6: Edge Score + CTA */}
       <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
         <OutroScene />
       </TransitionSeries.Sequence>
