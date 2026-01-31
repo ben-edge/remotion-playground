@@ -1,6 +1,7 @@
 import {
   AbsoluteFill,
   Img,
+  Sequence,
   interpolate,
   random,
   spring,
@@ -8,12 +9,6 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import {
-  TransitionSeries,
-  linearTiming,
-} from "@remotion/transitions";
-import { fade } from "@remotion/transitions/fade";
-import { slide } from "@remotion/transitions/slide";
 import { loadFont } from "@remotion/google-fonts/Inter";
 
 const { fontFamily } = loadFont("normal", {
@@ -1030,62 +1025,128 @@ const OutroScene: React.FC = () => {
   );
 };
 
-// ─── Final Composition ───────────────────────────────────────
+// ─── Virtual Camera System ───────────────────────────────────
 
-const SCENE_DURATION = 150; // 5 seconds per scene
-const TRANSITION_DURATION = 24; // 0.8 second transitions
+const DWELL = 90; // frames camera rests on each scene
+const TRAVEL = 48; // frames camera pans between scenes
+// Total: 6 * 90 + 5 * 48 = 780 frames
+
+const SCENE_POSITIONS: { x: number; y: number }[] = [
+  { x: 0, y: 0 },         // Scene 0 (Hero): origin
+  { x: 1600, y: 500 },    // Scene 1 (Plan): pan right-down
+  { x: -800, y: 1200 },   // Scene 2 (Logging): sweep left-down
+  { x: 1400, y: 400 },    // Scene 3 (Timer): sweep right-up
+  { x: 0, y: -600 },      // Scene 4 (Features): sweep left-up
+  { x: 1800, y: 200 },    // Scene 5 (Outro): pan right
+];
+
+const SCENES: { component: React.FC; from: number; duration: number }[] = [
+  { component: HeroScene, from: 0, duration: 138 },
+  { component: PlanScene, from: 90, duration: 186 },
+  { component: LoggingScene, from: 228, duration: 186 },
+  { component: TimerScene, from: 366, duration: 186 },
+  { component: FeaturesScene, from: 504, duration: 186 },
+  { component: OutroScene, from: 642, duration: 138 },
+];
+
+function getCameraState(frame: number, fps: number) {
+  const sceneCount = SCENE_POSITIONS.length;
+
+  for (let i = 0; i < sceneCount; i++) {
+    const dwellStart = i * (DWELL + TRAVEL);
+    const dwellEnd = dwellStart + DWELL;
+    const travelEnd = dwellEnd + TRAVEL;
+
+    // During dwell: static on scene i
+    if (frame < dwellEnd || i === sceneCount - 1) {
+      return {
+        x: SCENE_POSITIONS[i].x,
+        y: SCENE_POSITIONS[i].y,
+        scale: 1,
+        rotation: 0,
+      };
+    }
+
+    // During travel: pan from scene i to scene i+1
+    if (frame < travelEnd) {
+      const travelFrame = frame - dwellEnd;
+      const progress = spring({
+        frame: travelFrame,
+        fps,
+        config: { damping: 14, mass: 1.2 },
+        durationInFrames: TRAVEL,
+      });
+
+      const from = SCENE_POSITIONS[i];
+      const to = SCENE_POSITIONS[i + 1];
+
+      const x = interpolate(progress, [0, 1], [from.x, to.x]);
+      const y = interpolate(progress, [0, 1], [from.y, to.y]);
+
+      // Zoom pulls back 7% at midpoint via sine
+      const t = travelFrame / TRAVEL;
+      const zoomDip = Math.sin(t * Math.PI) * 0.07;
+      const scale = 1 - zoomDip;
+
+      // Rotation tilts 1.5deg, alternating direction
+      const direction = i % 2 === 0 ? 1 : -1;
+      const rotation = Math.sin(t * Math.PI) * 1.5 * direction;
+
+      return { x, y, scale, rotation };
+    }
+  }
+
+  // Fallback: last scene
+  const last = SCENE_POSITIONS[sceneCount - 1];
+  return { x: last.x, y: last.y, scale: 1, rotation: 0 };
+}
 
 export const MyComposition: React.FC = () => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const cam = getCameraState(frame, fps);
+
   return (
-    <TransitionSeries>
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <HeroScene />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={fade()}
-        timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <PlanScene />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={slide({ direction: "from-right" })}
-        timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <LoggingScene />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={fade()}
-        timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <TimerScene />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={slide({ direction: "from-right" })}
-        timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <FeaturesScene />
-      </TransitionSeries.Sequence>
-
-      <TransitionSeries.Transition
-        presentation={fade()}
-        timing={linearTiming({ durationInFrames: TRANSITION_DURATION })}
-      />
-
-      <TransitionSeries.Sequence durationInFrames={SCENE_DURATION}>
-        <OutroScene />
-      </TransitionSeries.Sequence>
-    </TransitionSeries>
+    <AbsoluteFill style={{ overflow: "hidden", backgroundColor: "#000" }}>
+      <div
+        style={{
+          width: "100%",
+          height: "100%",
+          transform: [
+            `translate(${width / 2}px, ${height / 2}px)`,
+            `rotate(${cam.rotation}deg)`,
+            `scale(${cam.scale})`,
+            `translate(${-cam.x}px, ${-cam.y}px)`,
+          ].join(" "),
+          transformOrigin: "0 0",
+        }}
+      >
+        {SCENES.map((scene, i) => {
+          const SceneComponent = scene.component;
+          const pos = SCENE_POSITIONS[i];
+          return (
+            <Sequence
+              key={i}
+              from={scene.from}
+              durationInFrames={scene.duration}
+              layout="none"
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  left: pos.x - width / 2,
+                  top: pos.y - height / 2,
+                  width,
+                  height,
+                  overflow: "hidden",
+                }}
+              >
+                <SceneComponent />
+              </div>
+            </Sequence>
+          );
+        })}
+      </div>
+    </AbsoluteFill>
   );
 };
