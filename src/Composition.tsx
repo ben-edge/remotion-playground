@@ -1,6 +1,5 @@
 import {
   AbsoluteFill,
-  Easing,
   Img,
   interpolate,
   random,
@@ -22,7 +21,7 @@ const { fontFamily } = loadFont("normal", {
   subsets: ["latin"],
 });
 
-const ORANGE = "#E8712B";
+const ACCENT = "#3B82F6";
 
 // ─── Cinematic Overlays ──────────────────────────────────────
 
@@ -55,7 +54,7 @@ const Letterbox: React.FC = () => null;
 
 const AmbientParticles: React.FC<{ count?: number; color?: string }> = ({
   count = 25,
-  color = "rgba(232,113,43,0.15)",
+  color = "rgba(59,130,246,0.15)",
 }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -94,63 +93,29 @@ const AmbientParticles: React.FC<{ count?: number; color?: string }> = ({
   );
 };
 
-const LightStreak: React.FC<{
-  delay?: number;
-  angle?: number;
-  color?: string;
-}> = ({ delay = 0, angle = -25, color = "rgba(232,113,43,0.06)" }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const progress = interpolate(frame - delay, [0, 3 * fps], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.inOut(Easing.quad),
-  });
-  const x = interpolate(progress, [0, 1], [-600, 1800]);
-  return (
-    <div
-      style={{
-        position: "absolute",
-        top: 0,
-        left: x,
-        width: 200,
-        height: "150%",
-        background: `linear-gradient(90deg, transparent, ${color}, transparent)`,
-        transform: `rotate(${angle}deg)`,
-        transformOrigin: "center center",
-        filter: "blur(40px)",
-        pointerEvents: "none",
-      }}
-    />
-  );
-};
-
 // ─── Cinematic Phone Frame ───────────────────────────────────
 
 const PHONE_W = 220;
 const PHONE_H = 440;
 const PHONE_R = 34;
-const NEON_PAD = 3; // border thickness for the neon sweep
 
 const PhoneFrame: React.FC<{
   screenshot: string;
   tilt?: number;
   glowColor?: string;
-  neonColor?: string;
 }> = ({
   screenshot,
   tilt = 0,
-  glowColor = "rgba(232,113,43,0.3)",
-  neonColor = "#E8712B",
+  glowColor = "rgba(59,130,246,0.3)",
 }) => {
   const frame = useCurrentFrame();
-
-  // Neon sweep — full rotation every ~2 seconds (fast + dynamic)
-  const sweepDeg = (frame * 6) % 360;
 
   // Subtle 3D breathing
   const breatheX = interpolate(Math.sin(frame * 0.025), [-1, 1], [-1.5, 1.5]);
   const breatheY = interpolate(Math.cos(frame * 0.02), [-1, 1], [tilt - 1, tilt + 1]);
+
+  // Neon border sweep
+  const borderAngle = (frame * 2.5) % 360;
 
   return (
     <div
@@ -177,47 +142,42 @@ const PhoneFrame: React.FC<{
           transformStyle: "preserve-3d",
         }}
       >
-        {/* Neon border — conic gradient that rotates */}
+        {/* Neon border sweep ring */}
         <div
           style={{
+            position: "absolute",
+            inset: -3,
+            borderRadius: PHONE_R + 3,
+            background: `conic-gradient(from ${borderAngle}deg at 50% 50%, transparent 0deg, transparent 240deg, ${glowColor.replace(/[\d.]+\)$/, "0.8)")} 270deg, rgba(255,255,255,0.9) 280deg, ${glowColor.replace(/[\d.]+\)$/, "0.8)")} 290deg, transparent 320deg, transparent 360deg)`,
+            filter: "blur(1.5px)",
+          }}
+        />
+        <div
+          style={{
+            width: PHONE_W,
+            height: PHONE_H,
+            borderRadius: PHONE_R,
+            overflow: "hidden",
+            background: "#000",
             position: "relative",
-            width: PHONE_W + NEON_PAD * 2,
-            height: PHONE_H + NEON_PAD * 2,
-            marginLeft: -NEON_PAD,
-            marginTop: -NEON_PAD,
-            borderRadius: PHONE_R + NEON_PAD,
-            background: `conic-gradient(from ${sweepDeg}deg at 50% 50%, ${neonColor} 0deg, transparent 90deg, transparent 180deg, ${neonColor} 210deg, transparent 300deg, transparent 360deg)`,
-            padding: NEON_PAD,
-            boxShadow: `0 0 20px 4px ${glowColor}`,
+            boxShadow: `0 25px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08)`,
+            border: "2px solid rgba(60,60,60,0.4)",
           }}
         >
-          {/* Phone body — sits inside the neon border */}
+          <Img
+            src={staticFile(`screenshots/${screenshot}`)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+          {/* Screen reflection */}
           <div
             style={{
-              width: PHONE_W,
-              height: PHONE_H,
-              borderRadius: PHONE_R,
-              overflow: "hidden",
-              background: "#000",
-              position: "relative",
-              boxShadow: "0 25px 60px rgba(0,0,0,0.5)",
+              position: "absolute",
+              inset: 0,
+              background:
+                "linear-gradient(165deg, rgba(255,255,255,0.07) 0%, transparent 40%, transparent 65%, rgba(255,255,255,0.03) 100%)",
+              pointerEvents: "none",
             }}
-          >
-            <Img
-              src={staticFile(`screenshots/${screenshot}`)}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
-            {/* Screen reflection */}
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                background:
-                  "linear-gradient(165deg, rgba(255,255,255,0.07) 0%, transparent 40%, transparent 65%, rgba(255,255,255,0.03) 100%)",
-                pointerEvents: "none",
-              }}
-            />
-          </div>
+          />
         </div>
       </div>
     </div>
@@ -337,7 +297,7 @@ const HeroScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 50% 50%, #1a0e05 0%, #0a0604 50%, #000000 100%)"
+      bg="radial-gradient(ellipse at 50% 50%, #050e1a 0%, #04060a 50%, #000000 100%)"
       driftX={0}
       driftY={0}
       driftScale={0.03}
@@ -353,11 +313,44 @@ const HeroScene: React.FC = () => {
           marginLeft: -glowRadius,
           marginTop: -glowRadius,
           borderRadius: "50%",
-          background: `radial-gradient(circle, rgba(232,113,43,${glowOpacity}) 0%, transparent 70%)`,
+          background: `radial-gradient(circle, rgba(59,130,246,${glowOpacity}) 0%, transparent 70%)`,
           filter: "blur(80px)",
         }}
       />
-      <LightStreak delay={10} />
+      {/* Concentric pulse rings */}
+      {[0, 1, 2].map((i) => {
+        const cycle = 100;
+        const ringFrame = (frame - i * 30 + cycle * 10) % cycle;
+        const ringProgress = interpolate(ringFrame, [0, cycle], [0, 1], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        });
+        const ringScale = interpolate(ringProgress, [0, 1], [0.2, 2.5]);
+        const ringOpacity = interpolate(
+          ringProgress,
+          [0, 0.15, 1],
+          [0, 0.12, 0]
+        );
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: "50%",
+              width: 280,
+              height: 280,
+              marginLeft: -140,
+              marginTop: -140,
+              borderRadius: "50%",
+              border: `1px solid ${ACCENT}`,
+              transform: `scale(${ringScale})`,
+              opacity: ringOpacity,
+              pointerEvents: "none",
+            }}
+          />
+        );
+      })}
       <AbsoluteFill
         style={{
           display: "flex",
@@ -370,11 +363,15 @@ const HeroScene: React.FC = () => {
           style={{
             fontSize: 80,
             fontWeight: 900,
-            color: ORANGE,
             letterSpacing: -3,
             opacity: titleOpacity,
             transform: `scale(${titleScale})`,
-            textShadow: "0 0 80px rgba(232,113,43,0.4)",
+            background: `linear-gradient(90deg, ${ACCENT} 0%, #93C5FD 40%, #60A5FA 60%, ${ACCENT} 100%)`,
+            backgroundSize: "200% 100%",
+            backgroundPosition: `${interpolate(frame, [0, durationInFrames], [100, -100])}% 0`,
+            WebkitBackgroundClip: "text",
+            WebkitTextFillColor: "transparent",
+            filter: "drop-shadow(0 0 50px rgba(59,130,246,0.5))",
           }}
         >
           Edge
@@ -383,7 +380,7 @@ const HeroScene: React.FC = () => {
           style={{
             width: lineWidth,
             height: 2,
-            background: `linear-gradient(90deg, transparent, ${ORANGE}, transparent)`,
+            background: `linear-gradient(90deg, transparent, ${ACCENT}, transparent)`,
             marginTop: 20,
             marginBottom: 20,
           }}
@@ -399,7 +396,7 @@ const HeroScene: React.FC = () => {
             textTransform: "uppercase",
           }}
         >
-          Train Smarter
+          Making Hybrid Simple
         </div>
       </AbsoluteFill>
     </CinematicScene>
@@ -431,11 +428,10 @@ const PlanScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 35% 50%, #0a0810 0%, #060508 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 35% 50%, #06081a 0%, #04060a 50%, #000 100%)"
       driftX={10}
       driftY={-5}
     >
-      <LightStreak delay={5} angle={-20} color="rgba(100,80,200,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -452,7 +448,7 @@ const PlanScene: React.FC = () => {
             transform: `translateY(${phoneY}px)`,
           }}
         >
-          <PhoneFrame screenshot="IMG_0482.PNG" tilt={phoneTilt} glowColor="rgba(80,60,200,0.25)" neonColor="#6C5CE7" />
+          <PhoneFrame screenshot="IMG_0482.PNG" tilt={phoneTilt} glowColor="rgba(59,130,246,0.25)" />
         </div>
         <div
           style={{
@@ -466,13 +462,13 @@ const PlanScene: React.FC = () => {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: ORANGE,
+              color: ACCENT,
               letterSpacing: 5,
               textTransform: "uppercase",
               opacity: labelProgress,
             }}
           >
-            Training Plan
+            Hybrid Programming
           </div>
           <div
             style={{
@@ -485,10 +481,10 @@ const PlanScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            30-week periodized
+            Strength. Cardio. Mobility.
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              programming.
+              One plan.
             </span>
           </div>
           <RevealText
@@ -500,10 +496,10 @@ const PlanScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            Phased plans that adapt week to week. See your calendar, track distance and know exactly what's next.
+            One periodized program that blends every modality. See your calendar, track distance and know exactly what's next.
           </RevealText>
           <div style={{ display: "flex", gap: 10, marginTop: 12 }}>
-            {["Periodized", "Calendar", "Phases"].map((tag, i) => {
+            {["Strength", "Cardio", "Mobility"].map((tag, i) => {
               const p = spring({
                 frame, fps,
                 config: { damping: 200 },
@@ -513,9 +509,9 @@ const PlanScene: React.FC = () => {
                 <div
                   key={tag}
                   style={{
-                    background: "rgba(232,113,43,0.1)",
-                    border: "1px solid rgba(232,113,43,0.2)",
-                    color: ORANGE,
+                    background: "rgba(59,130,246,0.1)",
+                    border: "1px solid rgba(59,130,246,0.2)",
+                    color: ACCENT,
                     fontSize: 11,
                     fontWeight: 700,
                     padding: "5px 14px",
@@ -557,11 +553,10 @@ const LoggingScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 65% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 65% 50%, #050e1a 0%, #040608 50%, #000 100%)"
       driftX={-10}
       driftY={-6}
     >
-      <LightStreak delay={8} angle={-30} color="rgba(232,113,43,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -584,13 +579,13 @@ const LoggingScene: React.FC = () => {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: ORANGE,
+              color: ACCENT,
               letterSpacing: 5,
               textTransform: "uppercase",
               opacity: labelProgress,
             }}
           >
-            Workout Logging
+            Seamless Logging
           </div>
           <div
             style={{
@@ -603,10 +598,10 @@ const LoggingScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            Log every set.
+            Lift. Run. Recover.
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              Track every lift.
+              All in one place.
             </span>
           </div>
           <RevealText
@@ -618,7 +613,7 @@ const LoggingScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            RPE, weight, reps — captured set by set. Substitute exercises on the fly and keep moving.
+            RPE, weight, reps and distance — captured across every session. Switch between modalities without missing a beat.
           </RevealText>
         </div>
         <div
@@ -660,7 +655,7 @@ const TimerScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 35% 45%, #051a10 0%, #030806 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 35% 45%, #05101a 0%, #030608 50%, #000 100%)"
       driftX={8}
       driftY={-4}
     >
@@ -671,13 +666,12 @@ const TimerScene: React.FC = () => {
           width: 600,
           height: 600,
           borderRadius: "50%",
-          background: `radial-gradient(circle, rgba(16,185,129,${glowPulse}) 0%, transparent 70%)`,
+          background: `radial-gradient(circle, rgba(6,182,212,${glowPulse}) 0%, transparent 70%)`,
           left: "15%",
           top: "15%",
           filter: "blur(100px)",
         }}
       />
-      <LightStreak delay={5} angle={-15} color="rgba(16,185,129,0.04)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -697,8 +691,7 @@ const TimerScene: React.FC = () => {
           <PhoneFrame
             screenshot="IMG_0480.PNG"
             tilt={interpolate(phoneProgress, [0, 1], [8, 2])}
-            glowColor="rgba(16,185,129,0.25)"
-            neonColor="#10B981"
+            glowColor="rgba(6,182,212,0.25)"
           />
         </div>
         <div
@@ -713,13 +706,13 @@ const TimerScene: React.FC = () => {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: "#10B981",
+              color: "#06B6D4",
               letterSpacing: 5,
               textTransform: "uppercase",
               opacity: labelProgress,
             }}
           >
-            Live Timer
+            Built-In Timer
           </div>
           <div
             style={{
@@ -732,10 +725,10 @@ const TimerScene: React.FC = () => {
               transform: `translateY(${headlineY}px)`,
             }}
           >
-            Station by station.
+            Circuits made simple.
             <br />
             <span style={{ color: "rgba(255,255,255,0.4)" }}>
-              No thinking required.
+              Just press start.
             </span>
           </div>
           <RevealText
@@ -747,7 +740,7 @@ const TimerScene: React.FC = () => {
               lineHeight: 1.7,
             }}
           >
-            Built-in circuit timer with countdowns, station tracking and automatic transitions. Just press start.
+            Countdowns, station tracking and automatic transitions built in. One less thing to think about on hybrid days.
           </RevealText>
         </div>
       </AbsoluteFill>
@@ -779,11 +772,10 @@ const FeaturesScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 50% 50%, #0d0a05 0%, #060503 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 50% 50%, #050a0d 0%, #030506 50%, #000 100%)"
       driftX={0}
       driftY={-6}
     >
-      <LightStreak delay={10} angle={-25} color="rgba(232,113,43,0.03)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -831,7 +823,7 @@ const FeaturesScene: React.FC = () => {
                 maxWidth: 180,
               }}
             >
-              Brand partnerships with Red Bull, Nike & more
+              Push yourself with community challenges across every discipline
             </div>
           </div>
         </div>
@@ -842,7 +834,7 @@ const FeaturesScene: React.FC = () => {
             width: 1,
             height: dividerHeight,
             background:
-              "linear-gradient(180deg, transparent, rgba(232,113,43,0.2), transparent)",
+              "linear-gradient(180deg, transparent, rgba(59,130,246,0.2), transparent)",
           }}
         />
 
@@ -884,7 +876,7 @@ const FeaturesScene: React.FC = () => {
                 maxWidth: 180,
               }}
             >
-              Guided mobility videos for every muscle group
+              Guided mobility to keep you moving between sessions
             </div>
           </div>
         </div>
@@ -928,11 +920,10 @@ const OutroScene: React.FC = () => {
 
   return (
     <CinematicScene
-      bg="radial-gradient(ellipse at 40% 50%, #1a0e05 0%, #080604 50%, #000 100%)"
+      bg="radial-gradient(ellipse at 40% 50%, #050e1a 0%, #040608 50%, #000 100%)"
       driftX={-8}
       driftY={-4}
     >
-      <LightStreak delay={10} angle={-35} color="rgba(232,113,43,0.05)" />
       <AbsoluteFill
         style={{
           display: "flex",
@@ -955,13 +946,13 @@ const OutroScene: React.FC = () => {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: ORANGE,
+              color: ACCENT,
               letterSpacing: 5,
               textTransform: "uppercase",
               opacity: labelProgress,
             }}
           >
-            Your Fitness Score
+            Your Hybrid Score
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <div
@@ -973,7 +964,7 @@ const OutroScene: React.FC = () => {
                 opacity: interpolate(scoreSpring, [0, 0.1], [0, 1], {
                   extrapolateRight: "clamp",
                 }),
-                textShadow: `0 0 60px rgba(232,113,43,${scoreGlow})`,
+                textShadow: `0 0 60px rgba(59,130,246,${scoreGlow})`,
               }}
             >
               {scoreValue}
@@ -999,7 +990,7 @@ const OutroScene: React.FC = () => {
               maxWidth: 380,
             }}
           >
-            32-day streak. 16km this week. Your dashboard tracks consistency, intensity and progression.
+            32-day streak. 16km this week. One dashboard for every modality — strength, cardio and recovery.
           </RevealText>
           <div
             style={{
@@ -1011,7 +1002,7 @@ const OutroScene: React.FC = () => {
             <div
               style={{
                 display: "inline-flex",
-                background: `linear-gradient(135deg, ${ORANGE}, #c45a1a)`,
+                background: `linear-gradient(135deg, ${ACCENT}, #2563EB)`,
                 color: "white",
                 fontSize: 14,
                 fontWeight: 800,
@@ -1019,10 +1010,10 @@ const OutroScene: React.FC = () => {
                 borderRadius: 30,
                 letterSpacing: 2,
                 textTransform: "uppercase",
-                boxShadow: "0 10px 40px rgba(232,113,43,0.3)",
+                boxShadow: "0 10px 40px rgba(59,130,246,0.3)",
               }}
             >
-              Start Your Edge
+              Simplify Your Training
             </div>
           </div>
         </div>
